@@ -1,0 +1,408 @@
+:root {
+  --kg-canvas: #f8fafc;
+  --kg-surface: #ffffff;
+  --kg-border: #e2e8f0;
+  --kg-primary: #0b5fff;
+  --kg-primary-hover: #094cd1;
+  --kg-ink: #0f172a;
+  --kg-muted: #475569;
+  --kg-clear: #15803d;
+  --kg-caution: #b45309;
+  --kg-severe: #b91c1c;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background-color: var(--kg-canvas);
+  color: var(--kg-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.kg-shell {
+  min-height: 100vh;
+}
+
+@media (min-width: 992px) {
+  .kg-shell {
+    height: 100vh;
+    overflow: hidden;
+  }
+}
+
+/* Slim 56px Top Navbar */
+.kg-navbar {
+  height: 56px;
+  min-height: 56px;
+  background-color: var(--kg-surface);
+  border-bottom: 1px solid var(--kg-border);
+  box-shadow: none;
+}
+
+.kg-brand-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: var(--kg-primary);
+}
+
+.kg-wordmark {
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+  color: var(--kg-ink);
+}
+
+.kg-event-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--kg-primary);
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 4px;
+  padding: 2px 8px;
+}
+
+.kg-region-btn {
+  background-color: var(--kg-surface);
+  color: var(--kg-muted);
+  border: 1px solid var(--kg-border);
+  border-radius: 4px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 4px 10px;
+}
+
+.kg-region-btn:hover {
+  background-color: var(--kg-canvas);
+  color: var(--kg-ink);
+}
+
+.kg-region-btn.active {
+  background-color: var(--kg-primary);
+  border-color: var(--kg-primary);
+  color: #ffffff;
+}
+
+.kg-sos-btn {
+  background-color: var(--kg-severe);
+  border-color: var(--kg-severe);
+  color: #ffffff;
+  border-radius: 4px;
+  font-weight: 600;
+  font-size: 0.8rem;
+  padding: 5px 12px;
+}
+
+.kg-sos-btn:hover,
+.kg-sos-btn:focus {
+  background-color: #991b1b;
+  border-color: #991b1b;
+  color: #ffffff;
+}
+
+/* Workspace & Cards */
+.kg-workspace {
+  min-height: 0;
+}
+
+@media (min-width: 992px) {
+  .kg-left-col,
+  .kg-right-col {
+    height: calc(100vh - 56px - 2rem);
+  }
+  .kg-left-col {
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+}
+
+.kg-card {
+  background-color: var(--kg-surface);
+  border: 1px solid var(--kg-border);
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+.kg-card-header {
+  background-color: var(--kg-surface);
+  border-bottom: 1px solid var(--kg-border);
+}
+
+.kg-card-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--kg-ink);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.kg-meta-count {
+  font-size: 0.75rem;
+  color: var(--kg-muted);
+  font-weight: 600;
+}
+
+/* Compact Tables */
+.kg-table thead th {
+  background-color: var(--kg-canvas);
+  color: var(--kg-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--kg-border);
+  padding: 7px 10px;
+}
+
+.kg-table tbody td {
+  font-size: 0.8rem;
+  color: var(--kg-ink);
+  border-bottom: 1px solid var(--kg-border);
+  padding: 8px 10px;
+  vertical-align: middle;
+}
+
+.kg-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.kg-table tbody tr.kg-row-clickable {
+  cursor: pointer;
+}
+
+.kg-table tbody tr.kg-row-clickable:hover {
+  background-color: #f1f5f9;
+}
+
+.kg-subtext {
+  font-size: 0.72rem;
+  color: var(--kg-muted);
+  display: block;
+}
+
+/* Status Badges */
+.kg-badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.kg-badge-clear {
+  color: var(--kg-clear);
+  background-color: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.kg-badge-caution {
+  color: var(--kg-caution);
+  background-color: #fffbeb;
+  border-color: #fde68a;
+}
+
+.kg-badge-severe {
+  color: var(--kg-severe);
+  background-color: #fef2f2;
+  border-color: #fecaca;
+}
+
+/* Primary Route Check Button */
+.kg-check-btn {
+  background-color: #ffffff;
+  color: var(--kg-primary);
+  border: 1px solid var(--kg-primary);
+  border-radius: 4px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  white-space: nowrap;
+}
+
+.kg-check-btn:hover {
+  background-color: var(--kg-primary);
+  color: #ffffff;
+}
+
+/* Agent Route Check Advisory */
+.kg-advisory-box {
+  border-top: 1px solid var(--kg-border);
+  background-color: #f8fafc;
+  padding: 10px 12px;
+}
+
+.kg-advisory-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--kg-ink);
+}
+
+.kg-mode-pill {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--kg-primary);
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+
+.kg-advisory-text {
+  font-size: 0.78rem;
+  color: var(--kg-muted);
+  line-height: 1.45;
+}
+
+.kg-close-xs {
+  width: 0.65rem;
+  height: 0.65rem;
+}
+
+/* Shelter Filters */
+.kg-filter-check .form-check-label {
+  font-size: 0.75rem;
+  color: var(--kg-muted);
+  font-weight: 500;
+}
+
+.kg-filter-check .form-check-input:checked {
+  background-color: var(--kg-primary);
+  border-color: var(--kg-primary);
+}
+
+/* Map Card & MapLibre Overrides */
+.kg-map-card {
+  min-height: 440px;
+}
+
+.kg-map-wrap {
+  min-height: 390px;
+}
+
+#kg-map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.kg-legend {
+  font-size: 0.72rem;
+  color: var(--kg-muted);
+  font-weight: 600;
+}
+
+.kg-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.kg-dot-clear {
+  background-color: var(--kg-clear);
+}
+
+.kg-dot-caution {
+  background-color: var(--kg-caution);
+}
+
+.kg-dot-severe {
+  background-color: var(--kg-severe);
+}
+
+.kg-dot-shelter {
+  background-color: var(--kg-primary);
+}
+
+.kg-marker-corridor {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 2px solid #ffffff;
+  cursor: pointer;
+}
+
+.kg-marker-shelter {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  background-color: var(--kg-primary);
+  cursor: pointer;
+}
+
+.maplibregl-popup-content {
+  border: 1px solid var(--kg-border);
+  border-radius: 4px;
+  box-shadow: none;
+  padding: 10px 12px;
+  font-size: 0.78rem;
+  color: var(--kg-ink);
+  min-width: 210px;
+}
+
+.kg-popup-title {
+  font-weight: 700;
+  font-size: 0.8rem;
+  color: var(--kg-ink);
+  margin-bottom: 4px;
+}
+
+.kg-popup-meta {
+  font-size: 0.74rem;
+  color: var(--kg-muted);
+  line-height: 1.4;
+}
+
+/* Modal & SOS Receipt */
+.kg-modal {
+  border: 1px solid var(--kg-border);
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+.kg-sos-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--kg-severe);
+  display: inline-block;
+}
+
+.kg-form-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--kg-muted);
+  margin-bottom: 3px;
+}
+
+.kg-sos-receipt {
+  background-color: #f8fafc;
+  border: 1px solid var(--kg-border);
+  border-left: 3px solid var(--kg-severe);
+  border-radius: 4px;
+  padding: 10px 12px;
+}
+
+.kg-sos-id {
+  font-size: 0.8rem;
+  color: var(--kg-ink);
+}
+
+.kg-sos-steps {
+  font-size: 0.74rem;
+  color: var(--kg-muted);
+}
