@@ -1,0 +1,258 @@
+{
+  "metadata": {
+    "dataset": "NCR Winter Fog Transit & Cold-Wave Relief Seed",
+    "season": "Winter 2026",
+    "regions": ["Delhi-NCR", "Meerut", "Gurugram"],
+    "updated_at": "2026-12-18T20:00:00+05:30"
+  },
+  "corridors": [
+    {
+      "id": "COR-MRT-DEL",
+      "name": "Meerut-Delhi Namo Bharat & Rail",
+      "region": "Meerut",
+      "train_leg": "14522 / RRTS-MB",
+      "origin": "Meerut City",
+      "destination": "Anand Vihar Terminal",
+      "visibility_m": 65,
+      "delay_buffer_min": 45,
+      "status": "severe",
+      "status_label": "Severe Disruption",
+      "lat": 28.9022,
+      "lon": 77.6485,
+      "waypoints": [
+        [77.6944, 28.9845],
+        [77.5750, 28.8361],
+        [77.4538, 28.6692],
+        [77.3160, 28.6469]
+      ],
+      "advisory": "Dense zero-visibility belt along Duhai-Muradnagar stretch. Automatic block signaling speed cap 35 km/h; divert passengers to Meerut South relief camp if wait exceeds 40 min."
+    },
+    {
+      "id": "COR-MRT-MOD",
+      "name": "Meerut Cantt-Modinagar Express",
+      "region": "Meerut",
+      "train_leg": "12056 Jan Shatabdi",
+      "origin": "Meerut Cantt",
+      "destination": "Ghaziabad Jn",
+      "visibility_m": 120,
+      "delay_buffer_min": 30,
+      "status": "caution",
+      "status_label": "Fog Delay",
+      "lat": 28.8361,
+      "lon": 77.5750,
+      "waypoints": [
+        [77.6850, 29.0120],
+        [77.5750, 28.8361],
+        [77.4375, 28.6538]
+      ],
+      "advisory": "Moderate fog bank near Modinagar outer signal. Carry 30 min buffer for platform transfers."
+    },
+    {
+      "id": "COR-ANV-NDLS",
+      "name": "Anand Vihar-New Delhi Mainline",
+      "region": "Delhi-NCR",
+      "train_leg": "12417 Prayagraj Exp",
+      "origin": "Anand Vihar Terminal",
+      "destination": "New Delhi (NDLS)",
+      "visibility_m": 85,
+      "delay_buffer_min": 40,
+      "status": "severe",
+      "status_label": "Severe Disruption",
+      "lat": 28.6469,
+      "lon": 77.3160,
+      "waypoints": [
+        [77.3160, 28.6469],
+        [77.2650, 28.6442],
+        [77.2194, 28.6419]
+      ],
+      "advisory": "Yamuna bridge approach visibility below 100 m. Holding inbound rakes at Tilak Bridge; ISBT Block-B shelter active for stranded travelers."
+    },
+    {
+      "id": "COR-ANV-GZB",
+      "name": "Anand Vihar-Sahibabad Loop",
+      "region": "Delhi-NCR",
+      "train_leg": "04408 EMU Shuttle",
+      "origin": "Anand Vihar",
+      "destination": "Sahibabad Jn",
+      "visibility_m": 190,
+      "delay_buffer_min": 18,
+      "status": "caution",
+      "status_label": "Fog Delay",
+      "lat": 28.6654,
+      "lon": 77.3580,
+      "waypoints": [
+        [77.3160, 28.6469],
+        [77.3580, 28.6654],
+        [77.4375, 28.6538]
+      ],
+      "advisory": "Patchy ground fog on industrial siding; EMU frequency reduced to 25-minute headways."
+    },
+    {
+      "id": "COR-DEL-GGN",
+      "name": "Delhi Cantt-Gurugram Rail Link",
+      "region": "Gurugram",
+      "train_leg": "12015 Ajmer Shatabdi",
+      "origin": "Delhi Cantt",
+      "destination": "Gurugram (GGN)",
+      "visibility_m": 140,
+      "delay_buffer_min": 25,
+      "status": "caution",
+      "status_label": "Fog Delay",
+      "lat": 28.5450,
+      "lon": 77.0810,
+      "waypoints": [
+        [77.1215, 28.5940],
+        [77.0810, 28.5450],
+        [77.0117, 28.4876]
+      ],
+      "advisory": "Low visibility near Palam-Bijwasan rail section. Expect 25 min headway cushion for connecting Metro Rapid feeder."
+    },
+    {
+      "id": "COR-GGN-REW",
+      "name": "Gurugram-Pataudi Sector Corridor",
+      "region": "Gurugram",
+      "train_leg": "14030 Express Leg",
+      "origin": "Gurugram (GGN)",
+      "destination": "Pataudi Road",
+      "visibility_m": 420,
+      "delay_buffer_min": 5,
+      "status": "clear",
+      "status_label": "Clear / Open",
+      "lat": 28.4412,
+      "lon": 76.9420,
+      "waypoints": [
+        [77.0117, 28.4876],
+        [76.9420, 28.4412],
+        [76.7840, 28.3290]
+      ],
+      "advisory": "Corridor visibility stable above 400 m; normal sectional speed maintained."
+    },
+    {
+      "id": "COR-NDLS-NZM",
+      "name": "New Delhi-Nizamuddin Ring Rail",
+      "region": "Delhi-NCR",
+      "train_leg": "12952 Rajdhani Outer",
+      "origin": "New Delhi (NDLS)",
+      "destination": "Hazrat Nizamuddin",
+      "visibility_m": 360,
+      "delay_buffer_min": 8,
+      "status": "clear",
+      "status_label": "Clear / Open",
+      "lat": 28.6095,
+      "lon": 77.2430,
+      "waypoints": [
+        [77.2194, 28.6419],
+        [77.2430, 28.6095],
+        [77.2535, 28.5877]
+      ],
+      "advisory": "Normal operations with minor 8 min dwell buffer at Tilak Bridge junction."
+    }
+  ],
+  "shelters": [
+    {
+      "id": "SHL-ANV-01",
+      "name": "Rain Basera Anand Vihar ISBT Block-B",
+      "region": "Delhi-NCR",
+      "corridor_id": "COR-ANV-NDLS",
+      "address": "Gate 2, Anand Vihar ISBT Complex, East Delhi",
+      "lat": 28.6469,
+      "lon": 77.3160,
+      "total_beds": 80,
+      "available_beds": 18,
+      "blankets_in_stock": 42,
+      "blankets_needed": 35,
+      "needs_blankets": true,
+      "contact": "+91-11-2214-8801"
+    },
+    {
+      "id": "SHL-KASH-02",
+      "name": "DUSIB Shelter Kashmere Gate Pushta",
+      "region": "Delhi-NCR",
+      "corridor_id": "COR-ANV-NDLS",
+      "address": "Ring Road Service Lane, Kashmere Gate, Delhi",
+      "lat": 28.6675,
+      "lon": 77.2285,
+      "total_beds": 120,
+      "available_beds": 34,
+      "blankets_in_stock": 115,
+      "blankets_needed": 0,
+      "needs_blankets": false,
+      "contact": "+91-11-2396-4410"
+    },
+    {
+      "id": "SHL-NDLS-03",
+      "name": "Ajmeri Gate Rail Transit Night Shelter",
+      "region": "Delhi-NCR",
+      "corridor_id": "COR-NDLS-NZM",
+      "address": "Ajmeri Gate Forecourt, New Delhi Railway Station",
+      "lat": 28.6419,
+      "lon": 77.2194,
+      "total_beds": 65,
+      "available_beds": 0,
+      "blankets_in_stock": 50,
+      "blankets_needed": 15,
+      "needs_blankets": true,
+      "contact": "+91-11-2323-7712"
+    },
+    {
+      "id": "SHL-MRT-04",
+      "name": "Meerut City Station Rain Basera (Bhainsali)",
+      "region": "Meerut",
+      "corridor_id": "COR-MRT-DEL",
+      "address": "Bhainsali Bus Stand Road, Near Meerut City Station",
+      "lat": 28.9845,
+      "lon": 77.6944,
+      "total_beds": 60,
+      "available_beds": 22,
+      "blankets_in_stock": 25,
+      "blankets_needed": 30,
+      "needs_blankets": true,
+      "contact": "+91-121-251-9904"
+    },
+    {
+      "id": "SHL-MRT-05",
+      "name": "Meerut South RRTS Transit Relief Camp",
+      "region": "Meerut",
+      "corridor_id": "COR-MRT-DEL",
+      "address": "Partapur Bypass, Meerut South RRTS Plaza",
+      "lat": 28.9120,
+      "lon": 77.6512,
+      "total_beds": 45,
+      "available_beds": 14,
+      "blankets_in_stock": 48,
+      "blankets_needed": 0,
+      "needs_blankets": false,
+      "contact": "+91-121-244-1120"
+    },
+    {
+      "id": "SHL-GGN-06",
+      "name": "Gurugram Railway Station Night Shelter",
+      "region": "Gurugram",
+      "corridor_id": "COR-DEL-GGN",
+      "address": "Railway Road, Sector 4, Gurugram",
+      "lat": 28.4876,
+      "lon": 77.0117,
+      "total_beds": 70,
+      "available_beds": 19,
+      "blankets_in_stock": 30,
+      "blankets_needed": 28,
+      "needs_blankets": true,
+      "contact": "+91-124-232-5509"
+    },
+    {
+      "id": "SHL-GGN-07",
+      "name": "IFFCO Chowk Civic Winter Shelter",
+      "region": "Gurugram",
+      "corridor_id": "COR-DEL-GGN",
+      "address": "MG Road Service Bay, IFFCO Chowk, Gurugram",
+      "lat": 28.4773,
+      "lon": 77.0725,
+      "total_beds": 50,
+      "available_beds": 9,
+      "blankets_in_stock": 55,
+      "blankets_needed": 0,
+      "needs_blankets": false,
+      "contact": "+91-124-257-3380"
+    }
+  ]
+}
