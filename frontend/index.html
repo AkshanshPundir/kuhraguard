@@ -1,9 +1,16 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-bs-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Kuhraguard — Winter Fog Transit &amp; Cold-Wave Relief</title>
+    <script>
+      (function () {
+        var saved = localStorage.getItem("kg-theme");
+        var theme = saved === "dark" || saved === "light" ? saved : "light";
+        document.documentElement.setAttribute("data-bs-theme", theme);
+      })();
+    </script>
 
     <!-- Tabler Core CSS (pinned CDN) -->
     <link
@@ -45,8 +52,24 @@
             </div>
           </nav>
 
-          <!-- Right: Single Solid Red SOS Assist Button -->
-          <div class="d-flex align-items-center">
+          <!-- Right: Theme Toggle + Single Solid Red SOS Assist Button -->
+          <div class="d-flex align-items-center gap-2">
+            <button
+              type="button"
+              id="theme-toggle-btn"
+              class="btn btn-sm kg-theme-btn d-inline-flex align-items-center gap-1"
+              aria-label="Toggle dark and light theme"
+              title="Switch dark / light theme"
+            >
+              <svg id="theme-icon-moon" xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+              </svg>
+              <svg id="theme-icon-sun" class="d-none" xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" />
+                <path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7" />
+              </svg>
+              <span id="theme-toggle-label">Dark</span>
+            </button>
             <button
               type="button"
               id="sos-open-btn"

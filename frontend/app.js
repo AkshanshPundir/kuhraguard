@@ -601,7 +601,36 @@ async function fetchDashboardData() {
   syncMapFeatures();
 }
 
+function applyTheme(theme) {
+  const normalized = theme === "dark" ? "dark" : "light";
+  document.documentElement.setAttribute("data-bs-theme", normalized);
+  localStorage.setItem("kg-theme", normalized);
+
+  const moonIcon = document.getElementById("theme-icon-moon");
+  const sunIcon = document.getElementById("theme-icon-sun");
+  const label = document.getElementById("theme-toggle-label");
+  if (!moonIcon || !sunIcon || !label) return;
+
+  if (normalized === "dark") {
+    moonIcon.classList.add("d-none");
+    sunIcon.classList.remove("d-none");
+    label.textContent = "Light";
+  } else {
+    sunIcon.classList.add("d-none");
+    moonIcon.classList.remove("d-none");
+    label.textContent = "Dark";
+  }
+}
+
 function bindEvents() {
+  const themeBtn = document.getElementById("theme-toggle-btn");
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-bs-theme") || "light";
+      applyTheme(current === "dark" ? "light" : "dark");
+    });
+  }
+
   document.querySelectorAll("#region-filter-group .kg-region-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
       document
@@ -685,6 +714,7 @@ function bindEvents() {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
+  applyTheme(document.documentElement.getAttribute("data-bs-theme") || "light");
   initMap();
   bindEvents();
   await detectBackend();

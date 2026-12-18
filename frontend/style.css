@@ -1,14 +1,46 @@
-:root {
+:root,
+[data-bs-theme="light"] {
   --kg-canvas: #f8fafc;
   --kg-surface: #ffffff;
+  --kg-surface-subtle: #f1f5f9;
   --kg-border: #e2e8f0;
   --kg-primary: #0b5fff;
   --kg-primary-hover: #094cd1;
   --kg-ink: #0f172a;
   --kg-muted: #475569;
+  --kg-brand-bg: #eff6ff;
+  --kg-brand-border: #bfdbfe;
   --kg-clear: #15803d;
+  --kg-clear-bg: #f0fdf4;
+  --kg-clear-border: #bbf7d0;
   --kg-caution: #b45309;
+  --kg-caution-bg: #fffbeb;
+  --kg-caution-border: #fde68a;
   --kg-severe: #b91c1c;
+  --kg-severe-bg: #fef2f2;
+  --kg-severe-border: #fecaca;
+}
+
+[data-bs-theme="dark"] {
+  --kg-canvas: #0b1120;
+  --kg-surface: #111827;
+  --kg-surface-subtle: #1e293b;
+  --kg-border: #263244;
+  --kg-primary: #3b82f6;
+  --kg-primary-hover: #2563eb;
+  --kg-ink: #f1f5f9;
+  --kg-muted: #94a3b8;
+  --kg-brand-bg: rgba(59, 130, 246, 0.14);
+  --kg-brand-border: rgba(59, 130, 246, 0.35);
+  --kg-clear: #4ade80;
+  --kg-clear-bg: rgba(21, 128, 61, 0.18);
+  --kg-clear-border: rgba(74, 222, 128, 0.35);
+  --kg-caution: #fbbf24;
+  --kg-caution-bg: rgba(180, 83, 9, 0.2);
+  --kg-caution-border: rgba(251, 191, 36, 0.35);
+  --kg-severe: #f87171;
+  --kg-severe-bg: rgba(185, 28, 28, 0.22);
+  --kg-severe-border: rgba(248, 113, 113, 0.38);
 }
 
 html,
@@ -49,8 +81,8 @@ body {
   width: 28px;
   height: 28px;
   border-radius: 4px;
-  background-color: #eff6ff;
-  border: 1px solid #bfdbfe;
+  background-color: var(--kg-brand-bg);
+  border: 1px solid var(--kg-brand-border);
   color: var(--kg-primary);
 }
 
@@ -65,10 +97,27 @@ body {
   font-size: 0.72rem;
   font-weight: 600;
   color: var(--kg-primary);
-  background-color: #eff6ff;
-  border: 1px solid #bfdbfe;
+  background-color: var(--kg-brand-bg);
+  border: 1px solid var(--kg-brand-border);
   border-radius: 4px;
   padding: 2px 8px;
+}
+
+.kg-theme-btn {
+  background-color: var(--kg-surface);
+  color: var(--kg-muted);
+  border: 1px solid var(--kg-border);
+  border-radius: 4px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 5px 10px;
+}
+
+.kg-theme-btn:hover,
+.kg-theme-btn:focus {
+  background-color: var(--kg-surface-subtle);
+  border-color: var(--kg-border);
+  color: var(--kg-ink);
 }
 
 .kg-region-btn {
@@ -93,8 +142,8 @@ body {
 }
 
 .kg-sos-btn {
-  background-color: var(--kg-severe);
-  border-color: var(--kg-severe);
+  background-color: #b91c1c;
+  border-color: #b91c1c;
   color: #ffffff;
   border-radius: 4px;
   font-weight: 600;
@@ -180,7 +229,7 @@ body {
 }
 
 .kg-table tbody tr.kg-row-clickable:hover {
-  background-color: #f1f5f9;
+  background-color: var(--kg-surface-subtle);
 }
 
 .kg-subtext {
@@ -203,25 +252,25 @@ body {
 
 .kg-badge-clear {
   color: var(--kg-clear);
-  background-color: #f0fdf4;
-  border-color: #bbf7d0;
+  background-color: var(--kg-clear-bg);
+  border-color: var(--kg-clear-border);
 }
 
 .kg-badge-caution {
   color: var(--kg-caution);
-  background-color: #fffbeb;
-  border-color: #fde68a;
+  background-color: var(--kg-caution-bg);
+  border-color: var(--kg-caution-border);
 }
 
 .kg-badge-severe {
   color: var(--kg-severe);
-  background-color: #fef2f2;
-  border-color: #fecaca;
+  background-color: var(--kg-severe-bg);
+  border-color: var(--kg-severe-border);
 }
 
 /* Primary Route Check Button */
 .kg-check-btn {
-  background-color: #ffffff;
+  background-color: var(--kg-surface);
   color: var(--kg-primary);
   border: 1px solid var(--kg-primary);
   border-radius: 4px;
@@ -239,7 +288,7 @@ body {
 /* Agent Route Check Advisory */
 .kg-advisory-box {
   border-top: 1px solid var(--kg-border);
-  background-color: #f8fafc;
+  background-color: var(--kg-canvas);
   padding: 10px 12px;
 }
 
@@ -253,8 +302,8 @@ body {
   font-size: 0.68rem;
   font-weight: 600;
   color: var(--kg-primary);
-  background-color: #eff6ff;
-  border: 1px solid #bfdbfe;
+  background-color: var(--kg-brand-bg);
+  border: 1px solid var(--kg-brand-border);
   border-radius: 4px;
   padding: 1px 6px;
 }
@@ -344,7 +393,21 @@ body {
   cursor: pointer;
 }
 
+[data-bs-theme="dark"] .maplibregl-canvas {
+  filter: invert(92%) hue-rotate(180deg) brightness(95%) contrast(90%);
+}
+
+[data-bs-theme="dark"] .maplibregl-ctrl-group {
+  background-color: var(--kg-surface);
+  border: 1px solid var(--kg-border);
+}
+
+[data-bs-theme="dark"] .maplibregl-ctrl-group button {
+  filter: invert(1);
+}
+
 .maplibregl-popup-content {
+  background-color: var(--kg-surface);
   border: 1px solid var(--kg-border);
   border-radius: 4px;
   box-shadow: none;
@@ -352,6 +415,15 @@ body {
   font-size: 0.78rem;
   color: var(--kg-ink);
   min-width: 210px;
+}
+
+.maplibregl-popup-tip {
+  border-top-color: var(--kg-surface);
+  border-bottom-color: var(--kg-surface);
+}
+
+.maplibregl-popup-close-button {
+  color: var(--kg-muted);
 }
 
 .kg-popup-title {
@@ -369,6 +441,7 @@ body {
 
 /* Modal & SOS Receipt */
 .kg-modal {
+  background-color: var(--kg-surface);
   border: 1px solid var(--kg-border);
   border-radius: 4px;
   box-shadow: none;
@@ -390,7 +463,7 @@ body {
 }
 
 .kg-sos-receipt {
-  background-color: #f8fafc;
+  background-color: var(--kg-canvas);
   border: 1px solid var(--kg-border);
   border-left: 3px solid var(--kg-severe);
   border-radius: 4px;
