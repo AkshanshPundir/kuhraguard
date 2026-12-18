@@ -1,4 +1,4 @@
-/* Kuhraguard Frontend — Tabler + MapLibre GL JS (OpenStreetMap raster tiles) */
+/* Kuhraguard Frontend — Tabler + MapLibre GL JS + Live Telemetry & Fog Model */
 
 const QUERY_API = new URLSearchParams(window.location.search).get("api");
 const IS_STATIC_HOST =
@@ -11,6 +11,8 @@ const API_BASE = QUERY_API
     ? "http://127.0.0.1:8000"
     : "";
 
+const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";
+
 const STATUS_COLORS = {
   clear: "#15803D",
   caution: "#B45309",
@@ -21,8 +23,12 @@ const state = {
   region: "",
   needsBlankets: false,
   availableOnly: false,
+  modelMode: "live_model", // "live_model" | "live_sensor"
   useStaticSeed: false,
   seedCache: null,
+  liveTick: 0,
+  liveTimer: null,
+  hasInitialFit: false,
   corridors: [],
   shelters: [],
   map: null,
@@ -30,6 +36,60 @@ const state = {
   markers: [],
   activePopup: null,
 };
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function classifyVisibility(visM) {
+  if (visM < 100) {
+    return {
+      status: "severe",
+      status_label: "Severe Disruption",
+      delay_buffer_min: Math.max(35, Math.min(60, Math.round(55 - visM * 0.15))),
+    };
+  }
+  if (visM < 250) {
+    return {
+      status: "caution",
+      status_label: "Fog Delay",
+      delay_buffer_min: Math.max(15, Math.min(34, Math.round(36 - visM * 0.08))),
+    };
+  }
+  if (visM < 1000) {
+    return {
+      status: "caution",
+      status_label: "Light Mist",
+      delay_buffer_min: Math.max(5, Math.min(14, Math.round(15 - visM * 0.01))),
+    };
+  }
+  return {
+    status: "clear",
+    status_label: "Clear / Open",
+    delay_buffer_min: 0,
+  };
+}
+
+function formatClock(isoOrNow) {
+  const d = isoOrNow ? new Date(isoOrNow) : new Date();
+  if (Number.isNaN(d.getTime())) {
+    return new Date().toLocaleTimeString([], { hour12: false });
+  }
+  return d.toLocaleTimeString([], { hour12: false });
+}
+
+function updateLiveStamp(sourceLabel, isoTime) {
+  const el = document.getElementById("live-updated-at");
+  if (!el) return;
+  const clock = formatClock(isoTime);
+  const tag = sourceLabel === "open-meteo-live" ? "Sensor" : "Model";
+  el.textContent = `${tag} · ${clock}`;
+}
 
 function haversineKm(lat1, lon1, lat2, lon2) {
   const toRad = (deg) => (deg * Math.PI) / 180;
@@ -45,8 +105,80 @@ async function loadStaticSeed() {
   if (state.seedCache) return state.seedCache;
   const res = await fetch("./data/ncr_winter_seed.json");
   if (!res.ok) throw new Error(`Unable to load static seed (${res.status})`);
-  state.seedCache = await res.json();
+  const data = await res.json();
+  (data.corridors || []).forEach((c) => {
+    c._base_vis = c.visibility_m;
+  });
+  state.seedCache = data;
   return state.seedCache;
+}
+
+async function syncStaticOpenMeteo() {
+  const seed = await loadStaticSeed();
+  const corridors = seed.corridors || [];
+  if (corridors.length === 0) return "seed-fallback";
+
+  const lats = corridors.map((c) => c.lat).join(",");
+  const lons = corridors.map((c) => c.lon).join(",");
+  const url = `${OPEN_METEO_URL}?latitude=${lats}&longitude=${lons}&current=visibility&timezone=Asia%2FKolkata`;
+
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
+    const payload = await res.json();
+    const records = Array.isArray(payload) ? payload : [payload];
+
+    corridors.forEach((c, idx) => {
+      const visVal = records[idx]?.current?.visibility;
+      if (visVal === undefined || visVal === null) return;
+      const visM = Math.max(10, Math.round(Number(visVal)));
+      const cls = classifyVisibility(visM);
+      c.visibility_m = visM;
+      c.status = cls.status;
+      c.status_label = cls.status_label;
+      c.delay_buffer_min = cls.delay_buffer_min;
+      c.telemetry_source = "open-meteo-live";
+    });
+    return "open-meteo-live";
+  } catch (err) {
+    console.warn("Open-Meteo fetch failed, retaining cached telemetry:", err);
+    return "seed-fallback";
+  }
+}
+
+async function stepStaticLiveModel() {
+  const seed = await loadStaticSeed();
+  state.liveTick += 1;
+  const tick = state.liveTick;
+
+  (seed.corridors || []).forEach((c, idx) => {
+    const phase = tick * 0.55 + idx * 0.9;
+    const baseVis = c._base_vis || c.visibility_m;
+    const wave = Math.sin(phase) * 0.35 + Math.cos(phase * 0.5) * 0.15;
+    const visM = Math.max(35, Math.min(1400, Math.round(baseVis * (1 + wave))));
+    const cls = classifyVisibility(visM);
+    c.visibility_m = visM;
+    c.status = cls.status;
+    c.status_label = cls.status_label;
+    c.delay_buffer_min = cls.delay_buffer_min;
+    c.telemetry_source = "live-fog-model";
+  });
+
+  (seed.shelters || []).forEach((s, idx) => {
+    if ((tick + idx) % 2 === 0) {
+      const delta = (tick + idx) % 4 === 0 ? 1 : -1;
+      s.available_beds = Math.max(0, Math.min(s.total_beds, s.available_beds + delta));
+    }
+    if (s.blankets_in_stock > 0 && (tick + idx) % 3 === 0) {
+      s.blankets_in_stock = Math.max(0, s.blankets_in_stock - 1);
+      if (s.blankets_in_stock < 40 && s.blankets_needed === 0) {
+        s.blankets_needed = 10;
+        s.needs_blankets = true;
+      }
+    }
+  });
+
+  return "live-fog-model";
 }
 
 async function detectBackend() {
@@ -96,14 +228,18 @@ async function staticRouteCheck(corridorId) {
       ? "HOLD / BUFFER: Visibility below 100 m; activate station shelter routing."
       : vis < 250
         ? "CAUTION: Restricted signal visibility; maintain stated delay buffer."
-        : "NORMAL: Corridor visibility clear; standard headway applies.";
+        : vis < 1000
+          ? "ADVISORY: Light mist conditions; maintain minor sectional headway buffer."
+          : "NORMAL: Corridor visibility clear; standard headway applies.";
 
   const level =
     vis < 100
       ? "Severe fog hold advisory"
       : vis < 250
         ? "Fog delay caution"
-        : "Corridor operating clear";
+        : vis < 1000
+          ? "Light mist advisory"
+          : "Corridor operating clear";
 
   const shelterNote =
     nearby.length > 0
@@ -112,7 +248,7 @@ async function staticRouteCheck(corridorId) {
 
   return {
     found: true,
-    mode: "static_seed",
+    mode: state.modelMode === "live_sensor" ? "open_meteo_live" : "live_model",
     corridor,
     operational_action: operationalAction,
     recommended_buffer_min: corridor.delay_buffer_min,
@@ -146,13 +282,18 @@ async function staticSosDispatch(payload) {
         )[0]
       : null;
 
+  if (assigned) {
+    const taken = Math.min(passengers, assigned.available_beds);
+    assigned.available_beds = Math.max(0, assigned.available_beds - taken);
+  }
+
   const now = new Date();
   const stamp = [now.getHours(), now.getMinutes(), now.getSeconds()]
     .map((n) => String(n).padStart(2, "0"))
     .join("");
 
   let summary = assigned
-    ? `Assigned ${passengers} stranded commuter(s) near ${nearestCorridor.name} to ${assigned.name} (${assigned.available_beds} beds open, contact ${assigned.contact}).`
+    ? `Assigned ${passengers} stranded commuter(s) near ${nearestCorridor.name} to ${assigned.name} (${assigned.available_beds} beds remaining, contact ${assigned.contact}).`
     : `No open shelter beds found; alert DUSIB central winter control for ${region}.`;
   if (assigned && assigned.needs_blankets) {
     summary += ` Flagged blanket replenishment: ${assigned.blankets_needed} blankets needed.`;
@@ -161,7 +302,7 @@ async function staticSosDispatch(payload) {
   return {
     sos_id: `SOS-${stamp}`,
     status: "dispatched",
-    mode: "static_seed",
+    mode: "live_model",
     region,
     passengers,
     nearest_corridor: nearestCorridor,
@@ -171,19 +312,10 @@ async function staticSosDispatch(payload) {
       `Logged priority cold-wave SOS for ${passengers} commuter(s) in ${region}.`,
       `Verified corridor visibility on ${nearestCorridor.name} (${nearestCorridor.visibility_m} m).`,
       assigned
-        ? `Reserved transit relief slot at ${assigned.name} (${assigned.address}).`
+        ? `Reserved transit relief slot at ${assigned.name} (${assigned.address}); ${assigned.available_beds} beds remaining.`
         : "Escalated capacity request to NCR Night Shelter Control Desk.",
     ],
   };
-}
-
-function escapeHtml(value) {
-  return String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 }
 
 function statusBadgeHtml(status, label) {
@@ -191,8 +323,8 @@ function statusBadgeHtml(status, label) {
     status === "severe"
       ? "kg-badge-severe"
       : status === "caution"
-      ? "kg-badge-caution"
-      : "kg-badge-clear";
+        ? "kg-badge-caution"
+        : "kg-badge-clear";
   return `<span class="kg-badge ${cls}">${escapeHtml(label)}</span>`;
 }
 
@@ -246,15 +378,11 @@ function initMap() {
     });
 
     state.mapReady = true;
-    syncMapFeatures();
+    syncMapFeatures(true);
   });
 }
 
-function clearMapPopupsAndMarkers() {
-  if (state.activePopup) {
-    state.activePopup.remove();
-    state.activePopup = null;
-  }
+function clearMapMarkers() {
   state.markers.forEach((m) => m.remove());
   state.markers = [];
 }
@@ -270,10 +398,10 @@ function openMapPopup(lngLat, html) {
     .addTo(state.map);
 }
 
-function syncMapFeatures() {
+function syncMapFeatures(shouldFitBounds = false) {
   if (!state.map) return;
 
-  clearMapPopupsAndMarkers();
+  clearMapMarkers();
 
   if (state.mapReady && state.map.getSource("corridor-routes")) {
     const lineFeatures = state.corridors
@@ -296,7 +424,6 @@ function syncMapFeatures() {
     });
   }
 
-  // Corridor markers
   state.corridors.forEach((c) => {
     const el = document.createElement("div");
     el.className = "kg-marker-corridor";
@@ -323,7 +450,6 @@ function syncMapFeatures() {
     state.markers.push(marker);
   });
 
-  // Rain Basera shelter pins
   state.shelters.forEach((s) => {
     const el = document.createElement("div");
     el.className = "kg-marker-shelter";
@@ -361,17 +487,19 @@ function syncMapFeatures() {
     state.markers.push(marker);
   });
 
-  // Fit bounds smoothly to visible points
-  const coords = [
-    ...state.corridors.map((c) => [c.lon, c.lat]),
-    ...state.shelters.map((s) => [s.lon, s.lat]),
-  ];
-  if (coords.length > 0) {
-    const bounds = coords.reduce(
-      (b, coord) => b.extend(coord),
-      new maplibregl.LngLatBounds(coords[0], coords[0])
-    );
-    state.map.fitBounds(bounds, { padding: 48, maxZoom: 11.5, duration: 400 });
+  if (shouldFitBounds || !state.hasInitialFit) {
+    const coords = [
+      ...state.corridors.map((c) => [c.lon, c.lat]),
+      ...state.shelters.map((s) => [s.lon, s.lat]),
+    ];
+    if (coords.length > 0) {
+      const bounds = coords.reduce(
+        (b, coord) => b.extend(coord),
+        new maplibregl.LngLatBounds(coords[0], coords[0])
+      );
+      state.map.fitBounds(bounds, { padding: 48, maxZoom: 11.5, duration: 400 });
+      state.hasInitialFit = true;
+    }
   }
 }
 
@@ -514,12 +642,15 @@ async function runRouteCheck(corridorId, buttonEl) {
     const panel = document.getElementById("route-check-panel");
     document.getElementById("route-check-heading").textContent =
       `${data.corridor.name} (+${data.recommended_buffer_min} min buffer)`;
-    document.getElementById("route-check-mode").textContent =
+    const modeLabel =
       data.mode === "strands_agent"
         ? "Strands Agent"
-        : data.mode === "static_seed"
-          ? "Static Seed Mode"
-          : "Strands Tool Fallback";
+        : data.mode === "open_meteo_live"
+          ? "Open-Meteo Live"
+          : data.mode === "live_model"
+            ? "Live Fog Model"
+            : "Strands Tool Fallback";
+    document.getElementById("route-check-mode").textContent = modeLabel;
     document.getElementById("route-check-summary").textContent = data.advisory_summary;
 
     const chipContainer = document.getElementById("route-check-shelter-chip");
@@ -550,11 +681,14 @@ async function runRouteCheck(corridorId, buttonEl) {
   }
 }
 
-async function fetchDashboardData() {
+async function fetchDashboardData({ advanceTick = false, fitBounds = false } = {}) {
   if (!state.useStaticSeed) {
     try {
       const regionParam = encodeURIComponent(state.region);
-      const corridorUrl = `${API_BASE}/corridors?region=${regionParam}`;
+      const corridorUrl =
+        `${API_BASE}/corridors?region=${regionParam}` +
+        `&mode=${encodeURIComponent(state.modelMode)}` +
+        `&tick=${advanceTick}`;
       const shelterUrl =
         `${API_BASE}/shelters?region=${regionParam}` +
         `&needs_blankets=${state.needsBlankets}` +
@@ -570,15 +704,25 @@ async function fetchDashboardData() {
         const sData = await shelterRes.json();
         state.corridors = cData.corridors || [];
         state.shelters = sData.shelters || [];
+        updateLiveStamp(cData.source, cData.updated_at);
         renderCorridors();
         renderShelters();
-        syncMapFeatures();
+        syncMapFeatures(fitBounds);
         return;
       }
       state.useStaticSeed = true;
     } catch {
       state.useStaticSeed = true;
     }
+  }
+
+  let sourceLabel = "live-fog-model";
+  if (state.modelMode === "live_sensor") {
+    sourceLabel = await syncStaticOpenMeteo();
+  } else if (advanceTick) {
+    sourceLabel = await stepStaticLiveModel();
+  } else {
+    await loadStaticSeed();
   }
 
   const seed = await loadStaticSeed();
@@ -596,9 +740,21 @@ async function fetchDashboardData() {
     })
     .sort((a, b) => b.available_beds - a.available_beds);
 
+  updateLiveStamp(sourceLabel, null);
   renderCorridors();
   renderShelters();
-  syncMapFeatures();
+  syncMapFeatures(fitBounds);
+}
+
+function restartLiveLoop() {
+  if (state.liveTimer) {
+    clearInterval(state.liveTimer);
+    state.liveTimer = null;
+  }
+  const intervalMs = state.modelMode === "live_sensor" ? 30000 : 4000;
+  state.liveTimer = setInterval(() => {
+    fetchDashboardData({ advanceTick: true, fitBounds: false });
+  }, intervalMs);
 }
 
 function applyTheme(theme) {
@@ -631,6 +787,25 @@ function bindEvents() {
     });
   }
 
+  document.querySelectorAll("#model-mode-group .kg-mode-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      document
+        .querySelectorAll("#model-mode-group .kg-mode-btn")
+        .forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.modelMode = btn.getAttribute("data-mode") || "live_model";
+      restartLiveLoop();
+      await fetchDashboardData({ advanceTick: true, fitBounds: false });
+    });
+  });
+
+  const refreshBtn = document.getElementById("live-refresh-btn");
+  if (refreshBtn) {
+    refreshBtn.addEventListener("click", async () => {
+      await fetchDashboardData({ advanceTick: true, fitBounds: false });
+    });
+  }
+
   document.querySelectorAll("#region-filter-group .kg-region-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
       document
@@ -641,18 +816,18 @@ function bindEvents() {
       if (state.region) {
         document.getElementById("sos-region").value = state.region;
       }
-      await fetchDashboardData();
+      await fetchDashboardData({ advanceTick: false, fitBounds: true });
     });
   });
 
   document.getElementById("filter-needs-blankets").addEventListener("change", async (e) => {
     state.needsBlankets = e.target.checked;
-    await fetchDashboardData();
+    await fetchDashboardData({ advanceTick: false, fitBounds: false });
   });
 
   document.getElementById("filter-beds-available").addEventListener("change", async (e) => {
     state.availableOnly = e.target.checked;
-    await fetchDashboardData();
+    await fetchDashboardData({ advanceTick: false, fitBounds: false });
   });
 
   document.getElementById("route-check-close").addEventListener("click", () => {
@@ -692,6 +867,8 @@ function bindEvents() {
         .join("");
       document.getElementById("sos-result-box").classList.remove("d-none");
 
+      await fetchDashboardData({ advanceTick: false, fitBounds: false });
+
       if (data.assigned_shelter && state.map) {
         const s = data.assigned_shelter;
         state.map.flyTo({ center: [s.lon, s.lat], zoom: 12.2, duration: 500 });
@@ -700,7 +877,7 @@ function bindEvents() {
           `<div class="kg-popup-title">SOS Assigned: ${escapeHtml(s.name)}</div>
            <div class="kg-popup-meta">
              <div><strong>Dispatch ID:</strong> ${escapeHtml(data.sos_id)}</div>
-             <div><strong>Open Beds:</strong> <span class="tabular-nums">${s.available_beds}</span> &middot; <strong>Desk:</strong> ${escapeHtml(s.contact)}</div>
+             <div><strong>Remaining Beds:</strong> <span class="tabular-nums">${s.available_beds}</span> &middot; <strong>Desk:</strong> ${escapeHtml(s.contact)}</div>
            </div>`
         );
       }
@@ -718,5 +895,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   initMap();
   bindEvents();
   await detectBackend();
-  await fetchDashboardData();
+  await fetchDashboardData({ advanceTick: true, fitBounds: true });
+  restartLiveLoop();
 });

@@ -95,15 +95,31 @@
           <section class="col-lg-5 kg-left-col d-flex flex-column gap-3">
             <!-- Panel 1: Transit Corridor Status -->
             <div class="card kg-card">
-              <div class="card-header kg-card-header d-flex align-items-center justify-content-between py-2 px-3">
+              <div class="card-header kg-card-header d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 px-3">
                 <div class="d-flex align-items-center gap-2">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0B5FFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--kg-primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M4 17l6 -6l4 4l6 -6" />
                     <path d="M14 9h6v6" />
                   </svg>
                   <h2 class="card-title kg-card-title mb-0">Transit Corridor Status</h2>
+                  <span class="kg-meta-count tabular-nums" id="corridor-summary-text">0 corridors</span>
                 </div>
-                <span class="kg-meta-count tabular-nums" id="corridor-summary-text">0 corridors</span>
+                <div class="d-flex align-items-center gap-2">
+                  <span class="kg-live-pill d-inline-flex align-items-center gap-1 tabular-nums" id="live-status-pill" title="Live telemetry timestamp">
+                    <span class="kg-live-dot"></span>
+                    <span id="live-updated-at">Live</span>
+                  </span>
+                  <div class="btn-group btn-group-sm" role="group" aria-label="Telemetry model mode" id="model-mode-group">
+                    <button type="button" class="btn kg-mode-btn active" data-mode="live_model">Live Model</button>
+                    <button type="button" class="btn kg-mode-btn" data-mode="live_sensor">Real Sensor</button>
+                  </div>
+                  <button type="button" class="btn btn-sm kg-refresh-btn" id="live-refresh-btn" aria-label="Refresh telemetry" title="Refresh now">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4" />
+                      <path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4" />
+                    </svg>
+                  </button>
+                </div>
               </div>
 
               <div class="table-responsive">

@@ -200,6 +200,71 @@ body {
   font-weight: 600;
 }
 
+/* Live Model Controls */
+.kg-live-pill {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--kg-clear);
+  background-color: var(--kg-clear-bg);
+  border: 1px solid var(--kg-clear-border);
+  border-radius: 4px;
+  padding: 2px 7px;
+}
+
+.kg-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--kg-clear);
+  display: inline-block;
+  animation: kg-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes kg-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.kg-mode-btn {
+  background-color: var(--kg-surface);
+  color: var(--kg-muted);
+  border: 1px solid var(--kg-border);
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 8px;
+}
+
+.kg-mode-btn:hover {
+  background-color: var(--kg-surface-subtle);
+  color: var(--kg-ink);
+}
+
+.kg-mode-btn.active {
+  background-color: var(--kg-primary);
+  border-color: var(--kg-primary);
+  color: #ffffff;
+}
+
+.kg-refresh-btn {
+  background-color: var(--kg-surface);
+  color: var(--kg-muted);
+  border: 1px solid var(--kg-border);
+  border-radius: 4px;
+  padding: 2px 6px;
+  line-height: 1.2;
+}
+
+.kg-refresh-btn:hover {
+  background-color: var(--kg-surface-subtle);
+  color: var(--kg-ink);
+}
+
 /* Compact Tables */
 .kg-table thead th {
   background-color: var(--kg-canvas);

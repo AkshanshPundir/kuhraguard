@@ -1,14 +1,18 @@
-"""Kuhraguard Strands Agent orchestration with deterministic local fallback."""
+"""Kuhraguard Strands Agent orchestration with live NCR telemetry & deterministic fallback."""
 
 from __future__ import annotations
 
+import copy
 import json
 import math
 import os
-from datetime import datetime, timezone, timedelta
+import threading
+import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+import httpx
 from strands import Agent, tool
 
 try:
@@ -18,12 +22,163 @@ except ImportError:  # pragma: no cover - optional built-in tool
 
 SEED_PATH = Path(__file__).resolve().parent / "data" / "ncr_winter_seed.json"
 IST = timezone(timedelta(hours=5, minutes=30))
+OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
+
+_STATE_LOCK = threading.Lock()
+_LIVE_STATE: dict[str, Any] = {
+    "initialized": False,
+    "corridors": [],
+    "shelters": [],
+    "tick": 0,
+    "last_sensor_sync": 0.0,
+    "sensor_source": "seed",
+}
 
 
 def load_seed_data() -> dict[str, Any]:
-    """Load the NCR winter corridors and Rain Basera shelter dataset."""
+    """Load the NCR winter corridors and Rain Basera shelter seed dataset."""
     with SEED_PATH.open("r", encoding="utf-8") as handle:
         return json.load(handle)
+
+
+def _now_ist_iso() -> str:
+    return datetime.now(IST).isoformat(timespec="seconds")
+
+
+def _classify_visibility(vis_m: int) -> tuple[str, str, int]:
+    """Derive transit status, label, and delay buffer minutes from visibility in meters."""
+    if vis_m < 100:
+        buffer_min = max(35, min(60, round(55 - vis_m * 0.15)))
+        return "severe", "Severe Disruption", buffer_min
+    if vis_m < 250:
+        buffer_min = max(15, min(34, round(36 - vis_m * 0.08)))
+        return "caution", "Fog Delay", buffer_min
+    if vis_m < 1000:
+        buffer_min = max(5, min(14, round(15 - vis_m * 0.01)))
+        return "caution", "Light Mist", buffer_min
+    return "clear", "Clear / Open", 0
+
+
+def _ensure_live_state_locked() -> None:
+    if _LIVE_STATE["initialized"]:
+        return
+    seed = load_seed_data()
+    _LIVE_STATE["corridors"] = copy.deepcopy(seed.get("corridors", []))
+    _LIVE_STATE["shelters"] = copy.deepcopy(seed.get("shelters", []))
+    _LIVE_STATE["tick"] = 0
+    _LIVE_STATE["initialized"] = True
+
+
+def reset_live_state() -> dict[str, Any]:
+    """Reset in-memory corridors and shelters back to the seed dataset."""
+    with _STATE_LOCK:
+        _LIVE_STATE["initialized"] = False
+        _LIVE_STATE["last_sensor_sync"] = 0.0
+        _LIVE_STATE["sensor_source"] = "seed"
+        _ensure_live_state_locked()
+        return {
+            "reset": True,
+            "corridors": len(_LIVE_STATE["corridors"]),
+            "shelters": len(_LIVE_STATE["shelters"]),
+            "updated_at": _now_ist_iso(),
+        }
+
+
+def _sync_open_meteo_locked(force: bool = False) -> None:
+    """Fetch live visibility (m) for all NCR corridors from Open-Meteo (zero API keys)."""
+    now = time.monotonic()
+    if not force and (now - _LIVE_STATE["last_sensor_sync"]) < 45.0:
+        return
+
+    corridors = _LIVE_STATE["corridors"]
+    if not corridors:
+        return
+
+    lats = ",".join(str(c["lat"]) for c in corridors)
+    lons = ",".join(str(c["lon"]) for c in corridors)
+    try:
+        resp = httpx.get(
+            OPEN_METEO_URL,
+            params={
+                "latitude": lats,
+                "longitude": lons,
+                "current": "visibility",
+                "timezone": "Asia/Kolkata",
+            },
+            timeout=4.0,
+        )
+        resp.raise_for_status()
+        payload = resp.json()
+        records = payload if isinstance(payload, list) else [payload]
+
+        for corridor, rec in zip(corridors, records):
+            vis_val = rec.get("current", {}).get("visibility")
+            if vis_val is None:
+                continue
+            vis_m = max(10, int(round(float(vis_val))))
+            status, label, delay_buf = _classify_visibility(vis_m)
+            corridor["visibility_m"] = vis_m
+            corridor["status"] = status
+            corridor["status_label"] = label
+            corridor["delay_buffer_min"] = delay_buf
+            corridor["telemetry_source"] = "open-meteo-live"
+
+        _LIVE_STATE["last_sensor_sync"] = now
+        _LIVE_STATE["sensor_source"] = "open-meteo-live"
+    except Exception:
+        # Keep existing values when offline/sandboxed.
+        _LIVE_STATE["sensor_source"] = "seed-fallback"
+
+
+def _step_live_model_locked() -> None:
+    """Advance the live winter fog wave and shelter occupancy simulation by one tick."""
+    _LIVE_STATE["tick"] += 1
+    tick = _LIVE_STATE["tick"]
+
+    for idx, corridor in enumerate(_LIVE_STATE["corridors"]):
+        phase = tick * 0.55 + idx * 0.9
+        base_vis = corridor.get("_base_vis", corridor["visibility_m"])
+        corridor["_base_vis"] = base_vis
+        wave = math.sin(phase) * 0.35 + math.cos(phase * 0.5) * 0.15
+        vis_m = max(35, min(1400, int(round(base_vis * (1.0 + wave)))))
+        status, label, delay_buf = _classify_visibility(vis_m)
+        corridor["visibility_m"] = vis_m
+        corridor["status"] = status
+        corridor["status_label"] = label
+        corridor["delay_buffer_min"] = delay_buf
+        corridor["telemetry_source"] = "live-fog-model"
+
+    for idx, shelter in enumerate(_LIVE_STATE["shelters"]):
+        if (tick + idx) % 2 == 0:
+            delta = 1 if ((tick + idx) % 4 == 0) else -1
+            new_beds = max(0, min(shelter["total_beds"], shelter["available_beds"] + delta))
+            shelter["available_beds"] = new_beds
+        if shelter["blankets_in_stock"] > 0 and (tick + idx) % 3 == 0:
+            shelter["blankets_in_stock"] = max(0, shelter["blankets_in_stock"] - 1)
+            if shelter["blankets_in_stock"] < 40 and shelter["blankets_needed"] == 0:
+                shelter["blankets_needed"] = 10
+                shelter["needs_blankets"] = True
+
+    _LIVE_STATE["sensor_source"] = "live-fog-model"
+
+
+def get_live_snapshot(mode: str = "live_model", advance_tick: bool = False) -> dict[str, Any]:
+    """Return current live corridors & shelters for 'live_model', 'live_sensor', or 'seed'."""
+    with _STATE_LOCK:
+        _ensure_live_state_locked()
+        if mode == "live_sensor":
+            _sync_open_meteo_locked(force=advance_tick)
+        elif mode == "live_model" and advance_tick:
+            _step_live_model_locked()
+
+        return {
+            "mode": mode,
+            "tick": _LIVE_STATE["tick"],
+            "source": _LIVE_STATE["sensor_source"],
+            "corridors": copy.deepcopy(_LIVE_STATE["corridors"]),
+            "shelters": copy.deepcopy(_LIVE_STATE["shelters"]),
+            "updated_at": _now_ist_iso(),
+        }
 
 
 def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -40,10 +195,6 @@ def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * radius_km * math.asin(math.sqrt(a))
 
 
-def _now_ist_iso() -> str:
-    return datetime.now(IST).isoformat(timespec="seconds")
-
-
 @tool
 def check_fog_corridor(corridor_id_or_query: str) -> dict[str, Any]:
     """Inspect winter fog visibility, train leg buffer, and operational status for an NCR corridor.
@@ -51,9 +202,9 @@ def check_fog_corridor(corridor_id_or_query: str) -> dict[str, Any]:
     Args:
         corridor_id_or_query: Corridor ID (e.g., 'COR-MRT-DEL'), region name, or route/train keyword.
     """
-    data = load_seed_data()
+    snapshot = get_live_snapshot(mode="current", advance_tick=False)
     query = corridor_id_or_query.strip().lower()
-    corridors = data.get("corridors", [])
+    corridors = snapshot["corridors"]
 
     exact = [c for c in corridors if c["id"].lower() == query]
     matches = exact or [
@@ -71,7 +222,7 @@ def check_fog_corridor(corridor_id_or_query: str) -> dict[str, Any]:
         return {
             "found": False,
             "query": corridor_id_or_query,
-            "message": "No matching transit corridor found in NCR winter seed.",
+            "message": "No matching transit corridor found in NCR winter telemetry.",
             "corridors": [],
         }
 
@@ -81,6 +232,8 @@ def check_fog_corridor(corridor_id_or_query: str) -> dict[str, Any]:
         action = "HOLD / BUFFER: Visibility below 100 m; activate station shelter routing."
     elif vis < 250:
         action = "CAUTION: Restricted signal visibility; maintain stated delay buffer."
+    elif vis < 1000:
+        action = "ADVISORY: Light mist conditions; maintain minor sectional headway buffer."
     else:
         action = "NORMAL: Corridor visibility clear; standard headway applies."
 
@@ -106,8 +259,8 @@ def find_shelters(
         needs_blankets: When True, return only shelters requiring blanket replenishment.
         available_only: When True, return only shelters with available_beds > 0.
     """
-    data = load_seed_data()
-    shelters = data.get("shelters", [])
+    snapshot = get_live_snapshot(mode="current", advance_tick=False)
+    shelters = snapshot["shelters"]
     region_norm = region.strip().lower()
 
     filtered = []
@@ -180,6 +333,8 @@ def _deterministic_route_advisory(
         level = "Severe fog hold advisory"
     elif vis < 250:
         level = "Fog delay caution"
+    elif vis < 1000:
+        level = "Light mist advisory"
     else:
         level = "Corridor operating clear"
 
@@ -232,7 +387,6 @@ def run_route_check(corridor_id_or_query: str) -> dict[str, Any]:
                 advisory_summary = text
                 mode = "strands_agent"
         except Exception:
-            # Fall back cleanly when local environment has partial/expired credentials.
             mode = "deterministic_fallback"
 
     return {
@@ -253,9 +407,9 @@ def run_sos_dispatch(
     passengers: int = 1,
     notes: str = "",
 ) -> dict[str, Any]:
-    """Coordinate emergency cold-wave shelter assignment & transit assistance."""
-    data = load_seed_data()
-    corridors = data.get("corridors", [])
+    """Coordinate emergency cold-wave shelter assignment & update live bed counts."""
+    snapshot = get_live_snapshot(mode="current", advance_tick=False)
+    corridors = snapshot["corridors"]
     matched_corridor = None
     if corridor_id:
         for item in corridors:
@@ -272,17 +426,25 @@ def run_sos_dispatch(
 
     assigned = None
     if open_regional:
-        assigned = min(
+        assigned_candidate = min(
             open_regional,
             key=lambda s: _haversine_km(
                 matched_corridor["lat"], matched_corridor["lon"], s["lat"], s["lon"]
             ),
         )
+        with _STATE_LOCK:
+            _ensure_live_state_locked()
+            for live_shelter in _LIVE_STATE["shelters"]:
+                if live_shelter["id"] == assigned_candidate["id"]:
+                    taken = min(passengers, live_shelter["available_beds"])
+                    live_shelter["available_beds"] = max(0, live_shelter["available_beds"] - taken)
+                    assigned = copy.deepcopy(live_shelter)
+                    break
 
     mode = "deterministic_fallback"
     dispatch_note = (
         f"Assigned {passengers} stranded commuter(s) near {matched_corridor['name']} to "
-        f"{assigned['name']} ({assigned['available_beds']} beds open, contact {assigned['contact']})."
+        f"{assigned['name']} ({assigned['available_beds']} beds remaining, contact {assigned['contact']})."
         if assigned
         else f"No open shelter beds found; alert DUSIB central winter control for {region}."
     )
@@ -321,7 +483,8 @@ def run_sos_dispatch(
             f"Logged priority cold-wave SOS for {passengers} commuter(s) in {region}.",
             f"Verified corridor visibility on {matched_corridor['name']} ({matched_corridor['visibility_m']} m).",
             (
-                f"Reserved transit relief slot at {assigned['name']} ({assigned['address']})."
+                f"Reserved transit relief slot at {assigned['name']} ({assigned['address']}); "
+                f"{assigned['available_beds']} beds remaining."
                 if assigned
                 else "Escalated capacity request to NCR Night Shelter Control Desk."
             ),
