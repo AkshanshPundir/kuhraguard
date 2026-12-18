@@ -1,12 +1,13 @@
 /* Kuhraguard Frontend — Tabler + MapLibre GL JS (OpenStreetMap raster tiles) */
 
 const QUERY_API = new URLSearchParams(window.location.search).get("api");
+const IS_STATIC_HOST =
+  window.location.hostname.endsWith("github.io") ||
+  window.location.hostname.endsWith("netlify.app");
 const API_BASE = QUERY_API
   ? QUERY_API.replace(/\/+$/, "")
   : window.location.protocol === "file:" ||
-      (window.location.port &&
-        window.location.port !== "8000" &&
-        !window.location.hostname.endsWith("github.io"))
+      (window.location.port && window.location.port !== "8000" && !IS_STATIC_HOST)
     ? "http://127.0.0.1:8000"
     : "";
 
@@ -49,7 +50,7 @@ async function loadStaticSeed() {
 }
 
 async function detectBackend() {
-  if (window.location.hostname.endsWith("github.io") && !QUERY_API) {
+  if (IS_STATIC_HOST && !QUERY_API) {
     state.useStaticSeed = true;
     return;
   }
@@ -57,7 +58,13 @@ async function detectBackend() {
   const timer = setTimeout(() => controller.abort(), 1800);
   try {
     const res = await fetch(`${API_BASE}/health`, { signal: controller.signal });
-    state.useStaticSeed = !res.ok;
+    const contentType = res.headers.get("content-type") || "";
+    if (!res.ok || !contentType.includes("application/json")) {
+      state.useStaticSeed = true;
+      return;
+    }
+    const body = await res.json();
+    state.useStaticSeed = body?.status !== "ok";
   } catch {
     state.useStaticSeed = true;
   } finally {

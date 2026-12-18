@@ -10,3 +10,5 @@ node_modules/
 Thumbs.db
 *.log
 .pytest_cache/
+dist/
+_site/

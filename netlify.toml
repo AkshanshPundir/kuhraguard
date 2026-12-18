@@ -1,0 +1,3 @@
+[build]
+  command = "mkdir -p dist/data && cp -r frontend/* dist/ && cp backend/data/ncr_winter_seed.json dist/data/ncr_winter_seed.json"
+  publish = "dist"
