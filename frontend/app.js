@@ -1,8 +1,12 @@
 /* Kuhraguard Frontend — Tabler + MapLibre GL JS (OpenStreetMap raster tiles) */
 
-const API_BASE =
-  window.location.protocol === "file:" ||
-  (window.location.port && window.location.port !== "8000")
+const QUERY_API = new URLSearchParams(window.location.search).get("api");
+const API_BASE = QUERY_API
+  ? QUERY_API.replace(/\/+$/, "")
+  : window.location.protocol === "file:" ||
+      (window.location.port &&
+        window.location.port !== "8000" &&
+        !window.location.hostname.endsWith("github.io"))
     ? "http://127.0.0.1:8000"
     : "";
 
@@ -16,6 +20,8 @@ const state = {
   region: "",
   needsBlankets: false,
   availableOnly: false,
+  useStaticSeed: false,
+  seedCache: null,
   corridors: [],
   shelters: [],
   map: null,
@@ -23,6 +29,146 @@ const state = {
   markers: [],
   activePopup: null,
 };
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(a));
+}
+
+async function loadStaticSeed() {
+  if (state.seedCache) return state.seedCache;
+  const res = await fetch("./data/ncr_winter_seed.json");
+  if (!res.ok) throw new Error(`Unable to load static seed (${res.status})`);
+  state.seedCache = await res.json();
+  return state.seedCache;
+}
+
+async function detectBackend() {
+  if (window.location.hostname.endsWith("github.io") && !QUERY_API) {
+    state.useStaticSeed = true;
+    return;
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 1800);
+  try {
+    const res = await fetch(`${API_BASE}/health`, { signal: controller.signal });
+    state.useStaticSeed = !res.ok;
+  } catch {
+    state.useStaticSeed = true;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function staticRouteCheck(corridorId) {
+  const seed = await loadStaticSeed();
+  const corridor = (seed.corridors || []).find((c) => c.id === corridorId);
+  if (!corridor) throw new Error("Corridor not found");
+
+  const shelters = (seed.shelters || []).filter((s) => s.available_beds > 0);
+  const regional = shelters.filter(
+    (s) => s.region.toLowerCase() === corridor.region.toLowerCase()
+  );
+  const pool = regional.length > 0 ? regional : shelters;
+  const nearby = [...pool]
+    .sort(
+      (a, b) =>
+        haversineKm(corridor.lat, corridor.lon, a.lat, a.lon) -
+        haversineKm(corridor.lat, corridor.lon, b.lat, b.lon)
+    )
+    .slice(0, 3);
+
+  const vis = corridor.visibility_m;
+  const operationalAction =
+    vis < 100
+      ? "HOLD / BUFFER: Visibility below 100 m; activate station shelter routing."
+      : vis < 250
+        ? "CAUTION: Restricted signal visibility; maintain stated delay buffer."
+        : "NORMAL: Corridor visibility clear; standard headway applies.";
+
+  const level =
+    vis < 100
+      ? "Severe fog hold advisory"
+      : vis < 250
+        ? "Fog delay caution"
+        : "Corridor operating clear";
+
+  const shelterNote =
+    nearby.length > 0
+      ? `Nearest open shelter: ${nearby[0].name} (${nearby[0].available_beds} beds open, ${nearby[0].blankets_in_stock} blankets in stock).`
+      : "No open shelter beds available in immediate region; escalate to DUSIB control room.";
+
+  return {
+    found: true,
+    mode: "static_seed",
+    corridor,
+    operational_action: operationalAction,
+    recommended_buffer_min: corridor.delay_buffer_min,
+    nearby_shelters: nearby,
+    advisory_summary: `${level} for ${corridor.name} (${corridor.train_leg}): visibility ${vis} m, recommended schedule buffer +${corridor.delay_buffer_min} min. ${corridor.advisory} ${shelterNote}`,
+  };
+}
+
+async function staticSosDispatch(payload) {
+  const seed = await loadStaticSeed();
+  const region = payload.region || "Delhi-NCR";
+  const passengers = Number(payload.passengers || 1);
+  const corridors = seed.corridors || [];
+  const regionalCorridors = corridors.filter(
+    (c) => c.region.toLowerCase() === region.toLowerCase()
+  );
+  const corrPool = regionalCorridors.length > 0 ? regionalCorridors : corridors;
+  const nearestCorridor = [...corrPool].sort((a, b) => a.visibility_m - b.visibility_m)[0];
+
+  const openShelters = (seed.shelters || []).filter((s) => s.available_beds > 0);
+  const regionalOpen = openShelters.filter(
+    (s) => s.region.toLowerCase() === region.toLowerCase()
+  );
+  const shelterPool = regionalOpen.length > 0 ? regionalOpen : openShelters;
+  const assigned =
+    shelterPool.length > 0
+      ? [...shelterPool].sort(
+          (a, b) =>
+            haversineKm(nearestCorridor.lat, nearestCorridor.lon, a.lat, a.lon) -
+            haversineKm(nearestCorridor.lat, nearestCorridor.lon, b.lat, b.lon)
+        )[0]
+      : null;
+
+  const now = new Date();
+  const stamp = [now.getHours(), now.getMinutes(), now.getSeconds()]
+    .map((n) => String(n).padStart(2, "0"))
+    .join("");
+
+  let summary = assigned
+    ? `Assigned ${passengers} stranded commuter(s) near ${nearestCorridor.name} to ${assigned.name} (${assigned.available_beds} beds open, contact ${assigned.contact}).`
+    : `No open shelter beds found; alert DUSIB central winter control for ${region}.`;
+  if (assigned && assigned.needs_blankets) {
+    summary += ` Flagged blanket replenishment: ${assigned.blankets_needed} blankets needed.`;
+  }
+
+  return {
+    sos_id: `SOS-${stamp}`,
+    status: "dispatched",
+    mode: "static_seed",
+    region,
+    passengers,
+    nearest_corridor: nearestCorridor,
+    assigned_shelter: assigned,
+    dispatch_summary: summary,
+    dispatch_steps: [
+      `Logged priority cold-wave SOS for ${passengers} commuter(s) in ${region}.`,
+      `Verified corridor visibility on ${nearestCorridor.name} (${nearestCorridor.visibility_m} m).`,
+      assigned
+        ? `Reserved transit relief slot at ${assigned.name} (${assigned.address}).`
+        : "Escalated capacity request to NCR Night Shelter Control Desk.",
+    ],
+  };
+}
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -345,19 +491,28 @@ async function runRouteCheck(corridorId, buttonEl) {
   buttonEl.textContent = "Checking...";
 
   try {
-    const res = await fetch(`${API_BASE}/route-check`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ corridor_id: corridorId }),
-    });
-    if (!res.ok) throw new Error(`Route check failed (${res.status})`);
-    const data = await res.json();
+    let data;
+    if (state.useStaticSeed) {
+      data = await staticRouteCheck(corridorId);
+    } else {
+      const res = await fetch(`${API_BASE}/route-check`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ corridor_id: corridorId }),
+      });
+      if (!res.ok) throw new Error(`Route check failed (${res.status})`);
+      data = await res.json();
+    }
 
     const panel = document.getElementById("route-check-panel");
     document.getElementById("route-check-heading").textContent =
       `${data.corridor.name} (+${data.recommended_buffer_min} min buffer)`;
     document.getElementById("route-check-mode").textContent =
-      data.mode === "strands_agent" ? "Strands Agent" : "Strands Tool Fallback";
+      data.mode === "strands_agent"
+        ? "Strands Agent"
+        : data.mode === "static_seed"
+          ? "Static Seed Mode"
+          : "Strands Tool Fallback";
     document.getElementById("route-check-summary").textContent = data.advisory_summary;
 
     const chipContainer = document.getElementById("route-check-shelter-chip");
@@ -389,26 +544,50 @@ async function runRouteCheck(corridorId, buttonEl) {
 }
 
 async function fetchDashboardData() {
-  const regionParam = encodeURIComponent(state.region);
-  const corridorUrl = `${API_BASE}/corridors?region=${regionParam}`;
-  const shelterUrl =
-    `${API_BASE}/shelters?region=${regionParam}` +
-    `&needs_blankets=${state.needsBlankets}` +
-    `&available_only=${state.availableOnly}`;
+  if (!state.useStaticSeed) {
+    try {
+      const regionParam = encodeURIComponent(state.region);
+      const corridorUrl = `${API_BASE}/corridors?region=${regionParam}`;
+      const shelterUrl =
+        `${API_BASE}/shelters?region=${regionParam}` +
+        `&needs_blankets=${state.needsBlankets}` +
+        `&available_only=${state.availableOnly}`;
 
-  const [corridorRes, shelterRes] = await Promise.all([
-    fetch(corridorUrl),
-    fetch(shelterUrl),
-  ]);
+      const [corridorRes, shelterRes] = await Promise.all([
+        fetch(corridorUrl),
+        fetch(shelterUrl),
+      ]);
 
-  if (corridorRes.ok) {
-    const cData = await corridorRes.json();
-    state.corridors = cData.corridors || [];
+      if (corridorRes.ok && shelterRes.ok) {
+        const cData = await corridorRes.json();
+        const sData = await shelterRes.json();
+        state.corridors = cData.corridors || [];
+        state.shelters = sData.shelters || [];
+        renderCorridors();
+        renderShelters();
+        syncMapFeatures();
+        return;
+      }
+      state.useStaticSeed = true;
+    } catch {
+      state.useStaticSeed = true;
+    }
   }
-  if (shelterRes.ok) {
-    const sData = await shelterRes.json();
-    state.shelters = sData.shelters || [];
-  }
+
+  const seed = await loadStaticSeed();
+  const regionNorm = state.region.trim().toLowerCase();
+
+  state.corridors = (seed.corridors || []).filter(
+    (c) => !regionNorm || c.region.toLowerCase() === regionNorm
+  );
+  state.shelters = (seed.shelters || [])
+    .filter((s) => {
+      if (regionNorm && s.region.toLowerCase() !== regionNorm) return false;
+      if (state.needsBlankets && !s.needs_blankets) return false;
+      if (state.availableOnly && s.available_beds <= 0) return false;
+      return true;
+    })
+    .sort((a, b) => b.available_beds - a.available_beds);
 
   renderCorridors();
   renderShelters();
@@ -456,13 +635,18 @@ function bindEvents() {
         passengers: Number(document.getElementById("sos-passengers").value || 1),
         notes: document.getElementById("sos-notes").value.trim(),
       };
-      const res = await fetch(`${API_BASE}/sos`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error(`SOS dispatch failed (${res.status})`);
-      const data = await res.json();
+      let data;
+      if (state.useStaticSeed) {
+        data = await staticSosDispatch(payload);
+      } else {
+        const res = await fetch(`${API_BASE}/sos`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error(`SOS dispatch failed (${res.status})`);
+        data = await res.json();
+      }
 
       document.getElementById("sos-result-id").textContent =
         `${data.sos_id} · ${data.region} (${data.passengers} commuter${data.passengers > 1 ? "s" : ""})`;
@@ -496,5 +680,6 @@ function bindEvents() {
 document.addEventListener("DOMContentLoaded", async () => {
   initMap();
   bindEvents();
+  await detectBackend();
   await fetchDashboardData();
 });

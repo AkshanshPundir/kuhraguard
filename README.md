@@ -71,11 +71,17 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 2. Run the Application
+### 2. Run Locally (Full Strands + FastAPI Mode)
 ```bash
 uvicorn backend.api:app --reload
 ```
 Open **`http://127.0.0.1:8000`** in your browser. FastAPI serves both the API endpoints and the Tabler + MapLibre frontend from the same origin.
+
+### 3. Live GitHub Pages Deployment
+Pushing to `main` automatically triggers [.github/workflows/deploy-pages.yml](.github/workflows/deploy-pages.yml), publishing the site to:
+- **`https://akshanshpundir.github.io/kuhraguard/`**
+
+When hosted statically on GitHub Pages without a backend URL, [frontend/app.js](frontend/app.js) automatically loads `data/ncr_winter_seed.json` and runs the deterministic corridor, shelter, and SOS dispatch logic in-browser. To connect the GitHub Pages site to a live FastAPI + Strands Agents server, append `?api=https://your-fastapi-host` to the URL.
 
 ---
 
